@@ -1,11 +1,10 @@
-// The "hands off" notice shown while Split View tiling clicks and drags (about 6 s). Clicks pass through it and it
+// The "hands off" notice shown for the whole launch: connecting, starting the windows, and Split View's clicks and drags. Clicks pass through it and it
 // never takes focus. It sits on another monitor when there is one; otherwise near the top of the target monitor,
 // clear of the picker click (75% / 45%) and the divider drag (50% height).
 import AppKit
 
 final class Hud {
     private let panel: NSPanel, label = NSTextField(labelWithString: "")
-    private static let steps = ["tile", "pick screen", "divider"]
 
     init() {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 70), styleMask: [.borderless, .nonactivatingPanel],
@@ -25,16 +24,17 @@ final class Hud {
         box.addSubview(label)
     }
 
-    // step = index of the step in progress (0..<3); steps before it are done
-    func show(on m: Monitor, step: Int) {
+    // step = index of the step in progress; steps before it are done
+    func show(on m: Monitor, steps: [String], step: Int) {
         let font = NSFont.monospacedSystemFont(ofSize: 16, weight: .regular), bold = NSFont.monospacedSystemFont(ofSize: 16, weight: .bold)
         let fg = NSColor(srgbRed: 0.937, green: 0.902, blue: 0.847, alpha: 1), acc = NSColor(srgbRed: 0.937, green: 0.478, blue: 0.2, alpha: 1)
         let ok = NSColor(srgbRed: 0.525, green: 0.769, blue: 0.435, alpha: 1), dim = NSColor(srgbRed: 0.541, green: 0.506, blue: 0.471, alpha: 1)
         let s = NSMutableAttributedString()
         func t(_ x: String, _ c: NSColor, _ f: NSFont) { s.append(NSAttributedString(string: x, attributes: [.font: f, .foregroundColor: c])) }
-        t("🐶  Arranging Jelly windows — ", fg, bold); t("hands off\n", acc, bold); t("    ", fg, font)
-        for (i, name) in Hud.steps.enumerated() {
-            let gap = i < Hud.steps.count - 1 ? "   " : ""
+        t("🐶  Setting up Jelly windows — ", fg, bold); t("hands off\n", acc, bold); t("    ", fg, font)
+        for (i, name) in steps.enumerated() {
+            if i == 3 { t("\n    ", fg, font) }  // wrap the 5-step list
+            let gap = i < steps.count - 1 && i != 2 ? "   " : ""
             if i < step { t("✓ \(name)" + gap, ok, font) } else if i == step { t("● \(name)" + gap, acc, bold) } else { t("○ \(name)" + gap, dim, font) }
         }
         label.attributedStringValue = s
@@ -46,8 +46,8 @@ final class Hud {
         panel.orderFrontRegardless()
     }
 
-    func hide(success: Bool) {
+    func hide(success: Bool?) {  // nil = cancelled, no sound
         panel.orderOut(nil)
-        NSSound(named: success ? "Glass" : "Basso")?.play()  // so you know it's done without watching
+        if let ok = success { NSSound(named: ok ? "Glass" : "Basso")?.play() }  // so you know it's done without watching
     }
 }

@@ -4,7 +4,7 @@ ScoobyJellyViewer: a macOS app for scrcpy that shows the phone mirror and a virt
 
 ## Layout
 - `mac/app/*.swift`: the app (Swift + AppKit, one keyboard-driven window drawn like a TUI). See `docs/architecture.md` for what each file does.
-- `mac/build.sh`: compiles with `swiftc` and installs `~/Applications/ScoobyJellyViewer.app`. Rebuilding re-signs (ad hoc), which resets the app's Accessibility grant.
+- `mac/build.sh`: compiles with `swiftc` and installs `~/Applications/ScoobyJellyViewer.app`. It signs with the "ScoobyJellyViewer Local" keychain certificate (made once by `mac/make-cert.sh`; the first signing asks for the login password, answer **Always Allow**) so rebuilds keep the Accessibility grant. Without it, ad hoc signing resets the grant every build; a stale grant shows as "on" in System Settings but doesn't work: `tccutil reset Accessibility local.scoobyjellyviewer`.
 - `assets/make-icon.py <mascot.png> <out-dir>` regenerates `assets/icon.png` (needs Pillow; the mascot art isn't in the repo). `assets/make-mode-icons.py assets/icon.png assets` makes the badged window icons.
 
 ## Check and test

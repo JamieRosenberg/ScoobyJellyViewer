@@ -1,6 +1,5 @@
 #!/bin/sh
 # Builds ScoobyJellyViewer.app into ~/Applications (Spotlight, Launchpad and `open -a` find it there).
-# Rebuilding re-signs the app, so macOS may ask for Accessibility permission again.
 set -e
 cd "$(dirname "$0")"
 app="$HOME/Applications/ScoobyJellyViewer.app"
@@ -36,7 +35,10 @@ cat > "$app/Contents/Info.plist" <<'EOF'
   <key>NSAppleEventsUsageDescription</key><string>Tiles the phone windows into Split View through System Events.</string>
 </dict></plist>
 EOF
-codesign --force -s - "$app" 2>/dev/null
+# A stable identity keeps the Accessibility grant across rebuilds (ad hoc signing changes every build); see make-cert.sh.
+id=$(security find-identity -p codesigning 2>/dev/null | awk '/"ScoobyJellyViewer Local"/{print $2; exit}')
+codesign --force -s "${id:--}" "$app" 2>/dev/null
+[ -z "$id" ] && echo "Signed ad hoc: run mac/make-cert.sh once so rebuilds keep the Accessibility permission." 
 touch "$app"  # nudge Finder/Dock to pick up the new icon
 rm -rf "$tmp"
 echo "Built $app"

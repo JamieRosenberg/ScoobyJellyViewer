@@ -68,7 +68,6 @@ end tell
 
 func splitView(_ p: Layout, progress: (Int) -> Void = { _ in }) throws {
     if !AXIsProcessTrusted() {
-        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         throw AppError(msg: "Split View needs Accessibility: allow ScoobyJellyViewer in System Settings › Privacy & Security › Accessibility, then press R. The windows are open side by side for now.")
     }
     do { try appleScript(tileScript) } catch let e as AppError where e.msg.contains("Automation") { throw e } catch {

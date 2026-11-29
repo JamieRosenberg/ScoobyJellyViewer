@@ -171,19 +171,24 @@ final class UI: NSObject, NSWindowDelegate {
         var stc = st, sp = speed, kind = speedKind
         let g = gen
         let menuBar = self.menuBar, onTarget = mon.full.contains(topLeft()), other = mons.first { $0.label != mon.label }
-        render()
+        let tile = s.show == "Both" && s.layout == "Full screen", hudMon = other ?? mon  // another monitor keeps it out of the picker's way
+        let steps = ["connect", "start windows"] + (tile ? ["tile", "pick screen", "divider"] : [])
+        if tile && !AXIsProcessTrusted() { UI.askAccessibility() }  // say so now, not after the windows open
+        let step = { (i: Int) in DispatchQueue.main.async {
+            if self.gen == g { self.phase = steps[min(i, steps.count - 1)] + "…"; self.hud.show(on: hudMon, steps: steps, step: i); self.render() } } }
+        step(0)
         DispatchQueue.global().async {
             old?.stop()
             do {
                 let serial = try connect(s.connection, &stc)
                 if sp == nil || kind != s.connection { sp = speedCheck(serial: serial, kind: s.connection); kind = s.connection }
+                step(1)
                 let p = layoutPlan(s, mon, menuBar: menuBar)
                 let ses = Session(setup: s, serial: serial, layout: p, monName: String(mon.label.split(separator: " — ")[0]))
                 try ses.start()
-                let tile = s.show == "Both" && s.layout == "Full screen"
                 var cancelled = false
                 DispatchQueue.main.sync { cancelled = self.gen != g }
-                if cancelled { ses.stop(); DispatchQueue.main.async { self.busy = false; self.phase = nil; self.render() }; return }
+                if cancelled { ses.stop(); DispatchQueue.main.async { self.hud.hide(success: nil); self.busy = false; self.phase = nil; self.render() }; return }
                 DispatchQueue.main.sync {
                     self.session = ses; self.running = s; self.reconnect = nil; self.speed = sp; self.speedKind = kind
                     self.st.wifiIp = stc.wifiIp; self.st.save()
@@ -193,30 +198,33 @@ final class UI: NSObject, NSWindowDelegate {
                 }
                 var tileErr: String?
                 if tile {
-                    let hudMon = other ?? mon  // another monitor keeps it out of the picker's way
-                    DispatchQueue.main.sync { self.hud.show(on: hudMon, step: 0) }
-                    do { try splitView(p) { i in DispatchQueue.main.async { self.hud.show(on: hudMon, step: i) } } }
-                    catch let e as AppError { tileErr = e.msg } catch { tileErr = "\(error)" }
-                    DispatchQueue.main.sync { self.hud.hide(success: tileErr == nil) }
+                    step(2)
+                    do { try splitView(p) { i in step(2 + i) } } catch let e as AppError { tileErr = e.msg } catch { tileErr = "\(error)" }
                     // The tiling clicks reach the phone as taps and wake its screen; scrcpy's MOD+o turns it off again.
                     var stopped = false
                     DispatchQueue.main.sync { stopped = self.gen != g }
                     if !stopped && tileErr == nil && s.options.contains(OPT_OFF) { Thread.sleep(forTimeInterval: 1); cmdKey(31) }
                 }
                 DispatchQueue.main.async {
-                    self.busy = false; self.phase = nil
+                    self.hud.hide(success: tileErr == nil); self.busy = false; self.phase = nil
                     if let t = tileErr { self.msg = (t, true) }
                     if !self.win.isVisible { self.win.orderFrontRegardless() }
                     self.render()
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.busy = false; self.phase = nil
+                    self.hud.hide(success: self.gen == g ? false : nil); self.busy = false; self.phase = nil
                     if self.gen != g { /* stopped meanwhile */ } else if isReconnect { self.reconnect = s } else { self.msg = ((error as? AppError)?.msg ?? "\(error)", true) }
                     self.render()
                 }
             }
         }
+    }
+
+    private static var askedAX = false
+    static func askAccessibility() {
+        if askedAX { return }; askedAX = true
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
     }
 
     func stopSession() {
@@ -350,12 +358,17 @@ final class UI: NSObject, NSWindowDelegate {
             sc.t(on ? "■ " : "□ ", on ? p.ok : p.dim); sc.t(n, nil, u: row == .options && optCur == i); sc.t("  ")
         }
         sc.nl()
+        if cur.show == "Both" && cur.layout == "Full screen" && !AXIsProcessTrusted() {
+            sc.pad(to: 11); sc.t("Split View needs Accessibility (not allowed yet)", p.warn); sc.nl()
+        }
         if let r = running, session != nil, r.unnamed != cur.unnamed { sc.pad(to: 11); sc.t("changed · R restarts with it", p.warn); sc.nl() }
         sc.rule()
 
         // status rows
         func srow(_ l: String) { sc.t("  " + l.padding(toLength: 9, withPad: " ", startingAt: 0), p.dim) }
-        if let s = session {
+        if busy, let ph = phase {
+            srow(""); sc.t("⏳ " + ph, p.warn, b: true); sc.t("  hands off until this finishes", p.warn); sc.nl()
+        } else if let s = session {
             srow("Phone")
             if let st = status, let lvl = st.lvl {
                 sc.t("\(lvl)%", lvl < 20 ? p.bad : p.ok)

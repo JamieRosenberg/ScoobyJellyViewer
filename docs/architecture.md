@@ -10,7 +10,8 @@
 | `mac/app/Hud.swift` | The "hands off" notice during tiling (click-through, on another monitor when there is one) and the done/failed sound. |
 | `mac/app/SplitView.swift` | Split View tiling: the System Events menu step (`NSAppleScript`), real CoreGraphics clicks and the divider drag. |
 | `mac/app/SelfTest.swift` | `ScoobyJellyViewer --selftest`: sizing/argument numbers for the Jelly Star on known monitors. |
-| `mac/build.sh` | Compiles with `swiftc`, writes `Info.plist`, bundles the icons, signs (ad hoc) and installs to `~/Applications`. |
+| `mac/build.sh` | Compiles with `swiftc`, writes `Info.plist`, bundles the icons, signs with the local certificate (ad hoc if missing) and installs to `~/Applications`. |
+| `mac/make-cert.sh` | One-time: creates the self-signed "ScoobyJellyViewer Local" signing certificate so the Accessibility grant survives rebuilds. |
 | `assets/icon.png`, `assets/make-icon.py` | The app icon and the script that generates it from the mascot artwork. |
 | `assets/icon-app.png`, `assets/icon-phone.png`, `assets/icon-desktop.png`, `assets/make-mode-icons.py` | The badged icons, generated from `icon.png`: the app (dark `>_` badge), the mirror (phone) and the second screen (monitor). |
 
@@ -31,7 +32,7 @@ State lives in `~/Library/Application Support/ScoobyJellyViewer/`:
    - Send a **real** CoreGraphics mouse click at 75% / 45% of the monitor to pick "Jelly-desktop" in macOS's window picker.
    - **Drag the divider** with real mouse events to the phone's width.
    - Send ⌘O if screen-off is on, since the tiling clicks can wake the phone.
-   - Meanwhile a click-through "hands off" notice shows the three steps, then a Glass sound (Basso if it failed).
+   - From Enter onwards, a click-through "hands off" notice (and a ⏳ line in the window) shows each step: connect, start windows, tile, pick screen, divider. Then a Glass sound (Basso if it failed).
 7. **Running:** every 3 s the phone is polled. If scrcpy exits while the phone is still connected, the session ends (a Jelly window was closed). If the phone is gone, the window shows "reconnecting…" and relaunches the same setup when it's back. `R` restarts with edited rows, `p` screenshots, `r` records, `f` raises the Jelly windows, `q` stops.
 
 ## Quirks worked around (all found by testing)

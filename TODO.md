@@ -20,7 +20,6 @@ Same flow, questions, sizing rules and `state.json` shape as the Mac app; keep t
 - [ ] One-monitor Split View: our window hides during tiling and the notice sits on the target monitor (not yet tried; check the picker ignores the notice).
 - [ ] The Split View picker click works by position: detect or warn when other windows are on the target monitor.
 - [ ] A stale `pids` file after a reboot could name unrelated processes, which the next start would SIGTERM; check the process name before killing.
-- [ ] Sign with a stable self-signed certificate so rebuilds keep the Accessibility grant (ad hoc signing resets it every build).
 - [ ] Record the second screen too (needs its display ID from `dumpsys display`).
 
 ## Nice to have
