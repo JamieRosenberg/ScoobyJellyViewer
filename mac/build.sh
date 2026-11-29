@@ -13,10 +13,29 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$tmp/i.iconset" -o "$tmp/app.icns"
 
-osacompile -l JavaScript -o "$app" launcher.js
-cp status.command "$app/Contents/Resources/"; chmod +x "$app/Contents/Resources/status.command"  # the session window
-cp "$tmp/app.icns" "$app/Contents/Resources/applet.icns"
-rm -f "$app/Contents/Resources/Assets.car"  # holds the default script icon, which would win over applet.icns
+rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+swiftc -swift-version 5 -O app/*.swift -o "$app/Contents/MacOS/ScoobyJellyViewer"
+cp "$tmp/app.icns" "$app/Contents/Resources/app.icns"
+for k in phone desktop; do  # scrcpy reads <SCRCPY_ICON_DIR>/scrcpy.png (and disconnected.png) for its window/Dock icon
+  mkdir -p "$app/Contents/Resources/icon-$k"
+  sips -z 256 256 "../assets/icon-$k.png" --out "$app/Contents/Resources/icon-$k/scrcpy.png" >/dev/null
+  cp "$app/Contents/Resources/icon-$k/scrcpy.png" "$app/Contents/Resources/icon-$k/disconnected.png"
+done
+cat > "$app/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>ScoobyJellyViewer</string>
+  <key>CFBundleIdentifier</key><string>local.scoobyjellyviewer</string>
+  <key>CFBundleExecutable</key><string>ScoobyJellyViewer</string>
+  <key>CFBundleIconFile</key><string>app.icns</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSAppleEventsUsageDescription</key><string>Tiles the phone windows into Split View through System Events.</string>
+</dict></plist>
+EOF
 codesign --force -s - "$app" 2>/dev/null
 touch "$app"  # nudge Finder/Dock to pick up the new icon
 rm -rf "$tmp"

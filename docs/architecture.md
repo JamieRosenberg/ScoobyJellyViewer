@@ -3,28 +3,34 @@
 ## Files
 | File | Role |
 |---|---|
-| `mac/launcher.js` | The app, written in JXA (JavaScript for Automation). It handles dialogs, templates, monitor detection, sizing, the speed check, and Split View tiling. |
-| `mac/status.command` | The session window (bash, run in Terminal). It starts and stops scrcpy, shows live status and shortcuts, handles dimming, and cleans up. It's bundled inside the app. |
-| `mac/build.sh` | Compiles `launcher.js` with `osacompile`, bundles `status.command`, applies the icon, signs the app (ad hoc) and installs it to `~/Applications`. |
+| `mac/app/main.swift` | App entry: `--selftest`, the minimal menu, quit = stop the session. |
+| `mac/app/UI.swift` | The one window: setup rows, live status, key bar and shortcut list, drawn as monospaced coloured text and redrawn every second. All keys, saved setups, launch/restart/reconnect. |
+| `mac/app/Core.swift` | Logic ported from the old JXA launcher: `state.json`, monitors, sizing (`layoutPlan`), `scrcpyArgs`, connect, speed check. |
+| `mac/app/Session.swift` | One running session: starts/stops scrcpy, dimming, the 3 s phone poll, screenshot, recording. |
+| `mac/app/SplitView.swift` | Split View tiling: the System Events menu step (`NSAppleScript`), real CoreGraphics clicks and the divider drag. |
+| `mac/app/SelfTest.swift` | `ScoobyJellyViewer --selftest`: sizing/argument numbers for the Jelly Star on known monitors. |
+| `mac/build.sh` | Compiles with `swiftc`, writes `Info.plist`, bundles the icons, signs (ad hoc) and installs to `~/Applications`. |
 | `assets/icon.png`, `assets/make-icon.py` | The app icon and the script that generates it from the mascot artwork. |
+| `assets/icon-phone.png`, `assets/icon-desktop.png`, `assets/make-mode-icons.py` | The badged icons for the mirror and second-screen windows (generated from `icon.png`). |
 
 State lives in `~/Library/Application Support/ScoobyJellyViewer/`:
-- `state.json`: last answers, templates, and the last Wi-Fi IP
-- `session.env`: the current session's settings (written by the launcher, read by the session window)
-- `pids`: the session window's process ID plus the scrcpy process IDs
-- `a.log`, `b.log`: scrcpy logs (written only when scrcpy exits)
+- `state.json`: last answers, saved setups (`templates`), the last-used setup name, and the last Wi-Fi IP
+- `pids`: the app's process ID plus the scrcpy process IDs (a relaunch kills leftovers)
+- `dim`: the phone's original brightness, brightness mode and serial while dimmed, so a crash can't leave it dark
+- `a.log`, `b.log`, `rec.log`: scrcpy logs (written only when scrcpy exits)
 
 ## Flow
-1. **Pick:** templates first if any exist (Enter launches the last one), otherwise the questions. Answers are saved.
-2. **Connect:** USB uses the cable's serial. For Wi-Fi, if no network device is connected, the launcher reads the phone's `wlan0` IP over USB, runs `adb tcpip 5555`, then `adb connect`.
-3. **Speed check:** a 16 MB `adb push`, plus pings on Wi-Fi. It only decides which quality level is marked recommended.
+1. **Open:** the window shows the last-used setup (or the last answers). Leftover sessions and dimming are cleaned up. If a phone is on USB, a speed check runs in the background so Quality can show ★ on the recommended level.
+2. **Pick:** ↑↓ rows, ←→ values, space toggles options, `1`–`9` saved setups, `s` save, `x` delete, `n` new. Nothing pops up.
+3. **Connect** (on Enter): USB uses the cable's serial. For Wi-Fi, if no network device is connected, it reads the phone's `wlan0` IP over USB, runs `adb tcpip 5555`, then `adb connect`.
 4. **Plan:** pane sizes come from the monitor's frame (or `visibleFrame` minus the menu bar, in Windows layout). The second screen's pixels are the pane size × the monitor's scale factor for High quality, capped at the encoder's 2560×1440. Density = 200 × pixels ÷ points.
-5. **Launch:** any running session is stopped first (the launcher waits for its window to restore brightness). Then it writes `session.env` and opens `status.command` in Terminal, which starts scrcpy A (the mirror), waits 2 s, then starts B (the second screen), and writes `pids`. The launcher moves the Terminal window to another monitor.
+5. **Launch:** any running session is stopped first. scrcpy A (the mirror) starts with `SCRCPY_ICON_DIR` pointing at the phone icon, B (the second screen) 2 s later with the desktop icon. Alive after 3 s = started. Our window moves to another monitor (or hides during tiling when there's only one).
 6. **Split View** (Full screen + Both):
-   - Raise the window titled "Jelly" and choose *Window › Full Screen Tile › Left of Screen* in the menu.
+   - Raise the window titled "Jelly" and choose *Window › Full Screen Tile › Left of Screen* in the menu (System Events via `NSAppleScript`).
    - Send a **real** CoreGraphics mouse click at 75% / 45% of the monitor to pick "Jelly-desktop" in macOS's window picker.
    - **Drag the divider** with real mouse events to the phone's width.
    - Send ⌘O if screen-off is on, since the tiling clicks can wake the phone.
+7. **Running:** every 3 s the phone is polled. If scrcpy exits while the phone is still connected, the session ends (a Jelly window was closed). If the phone is gone, the window shows "reconnecting…" and relaunches the same setup when it's back. `R` restarts with edited rows, `p` screenshots, `r` records, `f` raises the Jelly windows, `q` stops.
 
 ## Quirks worked around (all found by testing)
 - **No API sets the Split View divider** (checked AppleScript, Shortcuts, Hammerspoon and Rectangle). So the launcher drags it.
@@ -34,6 +40,8 @@ State lives in `~/Library/Application Support/ScoobyJellyViewer/`:
 - **If the phone sleeps, the virtual display turns off** and unlocking doesn't bring it back. So the first instance gets `--stay-awake --screen-off-timeout=86400`. Only the first instance, because both settings are restored on exit and two instances would restore each other's values.
 - **scrcpy writes its file log only on exit**, so "started" means both processes are still alive 3 s after launch.
 - **`--turn-screen-off` leaves this phone's backlight lit**, hence the separate dim option (brightness to minimum and manual mode, restored on exit or relaunch).
+- **The hardware encoder takes only two streams.** A third (recording) gets `MediaCodec$CodecException`, so recording uses the software encoder `c2.android.avc.encoder` (480×854, ~36 fps). A scrcpy started with `&` from a non-interactive shell ignores SIGINT; stop it with SIGTERM.
+- **scrcpy's window/Dock icon** comes from `$SCRCPY_ICON_DIR/scrcpy.png` (5.0.1), which is how each window gets its own badge.
 - **`--flex-display` crashed this phone's encoder** on sizes like 900×700, so fixed sizes are used.
 - **Wi-Fi needs macOS Local Network permission** for whatever runs adb. An adb server started before the permission was granted stays blocked until `adb kill-server`.
 - **The phone's own Wi-Fi low-latency mode** can't be set without root (`cmd wifi` lacks it).
