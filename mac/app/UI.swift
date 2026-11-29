@@ -59,6 +59,7 @@ final class UI: NSObject, NSWindowDelegate {
     var session: Session?, running: Setup?, status: PhoneStatus?
     var speed: Speed?, speedKind = ""
     var busy = false, phase: String?, reconnect: Setup?, polling = false
+    var gen = 0  // bumped by stop; a launch that sees a newer gen undoes itself
     var msg: (String, Bool)?, flash: String?  // (text, isError); flash = short note on the key bar
     let menuBar = Double(NSStatusBar.system.thickness)
     private var ticks = 0
@@ -116,7 +117,7 @@ final class UI: NSObject, NSWindowDelegate {
             case 53: mode = .normal
             case 36, 76: save(name.trimmingCharacters(in: .whitespaces)); mode = .normal
             case 51: name = String(name.dropLast()); mode = .naming(name)
-            default: if !c.isEmpty, c.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }) { mode = .naming(name + c) }
+            default: if !c.isEmpty, c.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 && !(0xF700...0xF8FF).contains($0.value) }) { mode = .naming(name + c) }
             }
             return render()
         case .deleting:
@@ -160,6 +161,7 @@ final class UI: NSObject, NSWindowDelegate {
 
     // MARK: session control
     func launch(_ s: Setup, isReconnect: Bool = false) {
+        if !busy { mons = monitors(); fixMonitor() }  // docked/undocked since the app opened?
         guard !busy, let mon = mons.first(where: { $0.label == s.monitor }) ?? mons.first else { return }
         busy = true; msg = nil; phase = isReconnect ? "reconnecting…" : "starting…"
         if !isReconnect {
@@ -167,6 +169,7 @@ final class UI: NSObject, NSWindowDelegate {
         }
         let old = session; session = nil; status = nil
         var stc = st, sp = speed, kind = speedKind
+        let g = gen
         let menuBar = self.menuBar, onTarget = mon.full.contains(topLeft()), other = mons.first { $0.label != mon.label }
         render()
         DispatchQueue.global().async {
@@ -178,6 +181,9 @@ final class UI: NSObject, NSWindowDelegate {
                 let ses = Session(setup: s, serial: serial, layout: p, monName: String(mon.label.split(separator: " — ")[0]))
                 try ses.start()
                 let tile = s.show == "Both" && s.layout == "Full screen"
+                var cancelled = false
+                DispatchQueue.main.sync { cancelled = self.gen != g }
+                if cancelled { ses.stop(); DispatchQueue.main.async { self.busy = false; self.phase = nil; self.render() }; return }
                 DispatchQueue.main.sync {
                     self.session = ses; self.running = s; self.reconnect = nil; self.speed = sp; self.speedKind = kind
                     self.st.wifiIp = stc.wifiIp; self.st.save()
@@ -189,7 +195,9 @@ final class UI: NSObject, NSWindowDelegate {
                 if tile {
                     do { try splitView(p) } catch let e as AppError { tileErr = e.msg } catch { tileErr = "\(error)" }
                     // The tiling clicks reach the phone as taps and wake its screen; scrcpy's MOD+o turns it off again.
-                    if tileErr == nil && s.options.contains(OPT_OFF) { Thread.sleep(forTimeInterval: 1); cmdKey(31) }
+                    var stopped = false
+                    DispatchQueue.main.sync { stopped = self.gen != g }
+                    if !stopped && tileErr == nil && s.options.contains(OPT_OFF) { Thread.sleep(forTimeInterval: 1); cmdKey(31) }
                 }
                 DispatchQueue.main.async {
                     self.busy = false; self.phase = nil
@@ -200,7 +208,7 @@ final class UI: NSObject, NSWindowDelegate {
             } catch {
                 DispatchQueue.main.async {
                     self.busy = false; self.phase = nil
-                    if isReconnect { self.reconnect = s } else { self.msg = ((error as? AppError)?.msg ?? "\(error)", true) }
+                    if self.gen != g { /* stopped meanwhile */ } else if isReconnect { self.reconnect = s } else { self.msg = ((error as? AppError)?.msg ?? "\(error)", true) }
                     self.render()
                 }
             }
@@ -208,7 +216,8 @@ final class UI: NSObject, NSWindowDelegate {
     }
 
     func stopSession() {
-        reconnect = nil
+        reconnect = nil; gen += 1
+        if busy && session == nil { phase = "stopping…"; return }  // a launch in progress sees the new gen and undoes itself
         guard let s = session else { return }
         session = nil; running = nil; status = nil; phase = "stopping…"; busy = true
         DispatchQueue.global().async { s.stop(); DispatchQueue.main.async { self.busy = false; self.phase = nil; self.render() } }

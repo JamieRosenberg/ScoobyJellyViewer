@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { ui?.session?.stop() }  // closes scrcpy, restores brightness
+    func applicationWillTerminate(_ n: Notification) { ui?.session?.stop(); Session.cleanupLeftover() }  // closes scrcpy, restores brightness
 }
 
 let app = NSApplication.shared

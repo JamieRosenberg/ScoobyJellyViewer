@@ -14,11 +14,12 @@ Same flow, questions, sizing rules and `state.json` shape as the Mac app; keep t
 
 ## Mac: untested or rough edges
 - [ ] Wi-Fi launch from the new app (connect, speed check, the Local Network prompt for the app itself).
-- [ ] Auto-reconnect after pulling the cable / Wi-Fi drop (the code is in, not yet tried on the phone).
+- [ ] Auto-reconnect after pulling the cable / Wi-Fi drop (the code is in, not yet tried on the phone). On Wi-Fi, scrcpy may stay alive or adb may keep listing the device after a drop; if so, also treat a failed poll as "gone".
 - [ ] Physical-keyboard mode (`--keyboard=uhid`) and its layout prompt.
 - [ ] Windows layout starting below the menu bar.
 - [ ] One-monitor Split View: our window hides during tiling (not yet tried).
 - [ ] The Split View picker click works by position: detect or warn when other windows are on the target monitor.
+- [ ] A stale `pids` file after a reboot could name unrelated processes, which the next start would SIGTERM; check the process name before killing.
 - [ ] Sign with a stable self-signed certificate so rebuilds keep the Accessibility grant (ad hoc signing resets it every build).
 - [ ] Record the second screen too (needs its display ID from `dumpsys display`).
 

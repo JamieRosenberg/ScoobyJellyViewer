@@ -14,6 +14,10 @@ final class Session {
     }
 
     var pids: [pid_t] { procs.map { $0.processIdentifier } }
+    func writePids() {
+        let all = [getpid()] + pids + (recorder.map { [$0.processIdentifier] } ?? [])
+        try? all.map(String.init).joined(separator: " ").write(toFile: DIR + "/pids", atomically: true, encoding: .utf8)
+    }
     var alive: Bool { !procs.isEmpty && procs.allSatisfy { $0.isRunning } }
     var dimmed: Bool { FileManager.default.fileExists(atPath: DIR + "/dim") }
     @discardableResult func phone(_ cmd: String) -> (out: String, ok: Bool) { sh("adb -s \(serial) shell \(q(cmd)) 2>/dev/null") }
@@ -42,12 +46,13 @@ final class Session {
         let cmds = scrcpyArgs(setup, serial: serial, layout)
         do {
             procs.append(try spawn(cmds[0], log: DIR + "/a.log", icon: Session.iconDir(setup.show == "Second screen only" ? "desktop" : "phone")))
+            writePids()
             if cmds.count > 1 {
                 Thread.sleep(forTimeInterval: 2)  // two starting at once race on the adb tunnel
                 procs.append(try spawn(cmds[1], log: DIR + "/b.log", icon: Session.iconDir("desktop")))
             }
         } catch { stop(); throw AppError(msg: "Couldn't run scrcpy (\(error.localizedDescription)). Is it installed with Homebrew?") }
-        try? ([getpid()] + pids).map(String.init).joined(separator: " ").write(toFile: DIR + "/pids", atomically: true, encoding: .utf8)
+        writePids()
         Thread.sleep(forTimeInterval: 3)  // still alive after 3 s = started (scrcpy's log only flushes on exit)
         if !alive { stop(); throw AppError(msg: "scrcpy didn't start. Logs: \(DIR)/a.log, b.log") }
     }
@@ -78,7 +83,7 @@ final class Session {
         if dimmed { return }
         let bri = phone("settings get system screen_brightness").out.trimmingCharacters(in: .whitespacesAndNewlines)
         let mode = phone("settings get system screen_brightness_mode").out.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !bri.isEmpty else { return }
+        guard !bri.isEmpty, !mode.isEmpty else { return }
         try? "\(bri) \(mode) \(serial)".write(toFile: DIR + "/dim", atomically: true, encoding: .utf8)
         phone("settings put system screen_brightness_mode 0; settings put system screen_brightness 0")
     }
@@ -129,9 +134,9 @@ final class Session {
         recPath = dir + "/Jelly \(Session.stamp()).mp4"
         let p = try spawn(["-s", serial, "--no-window", "--no-audio", "--no-control", "--display-id=0",
                            "--video-encoder=c2.android.avc.encoder", "--record=\(recPath)"], log: DIR + "/rec.log", icon: Session.iconDir("phone"))
+        recorder = p; recStart = Date(); writePids()  // set at once so a stop during the 3 s check still ends it
         Thread.sleep(forTimeInterval: 3)
-        guard p.isRunning else { throw AppError(msg: "Recording didn't start. Log: \(DIR)/rec.log") }
-        recorder = p; recStart = Date()
+        if !p.isRunning { if recorder === p { recorder = nil; recStart = nil }; throw AppError(msg: "Recording didn't start. Log: \(DIR)/rec.log") }
     }
     func stopRecording() {
         guard let r = recorder else { return }

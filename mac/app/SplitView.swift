@@ -15,10 +15,11 @@ func drag(_ x1: Double, _ y: Double, _ x2: Double) {
     for i in 1...20 { ev(.leftMouseDragged, x1 + (x2 - x1) * Double(i) / 20) }
     Thread.sleep(forTimeInterval: 0.2); ev(.leftMouseUp, x2)
 }
-func cmdKey(_ code: CGKeyCode) {  // e.g. 31 = o, scrcpy's MOD+o (screen off)
-    for down in [true, false] {
-        let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
-        e?.flags = .maskCommand; e?.post(tap: .cghidEventTap)
+func cmdKey(_ code: CGKeyCode) {  // e.g. 31 = o, scrcpy's MOD+o (screen off). MOD is left ⌘, so press the real key (55).
+    for (key, down) in [(CGKeyCode(55), true), (code, true), (code, false), (CGKeyCode(55), false)] {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+        e?.flags = down || key != 55 ? .maskCommand : []; e?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.03)
     }
 }
 

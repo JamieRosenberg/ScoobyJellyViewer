@@ -136,7 +136,7 @@ func connect(_ kind: String, _ st: inout AppState) throws -> String {
 // Rough on purpose: a 16 MB push plus 3 pings. The phone, not the link, limits fps.
 struct Speed { var mbs = 0.0, ping = 0.0, line = "" }
 func speedCheck(serial: String, kind: String) -> Speed {
-    let out = sh("f=$(mktemp -t jelly); head -c 16000000 /dev/urandom >\"$f\"; adb -s \(serial) push \"$f\" /data/local/tmp/jelly-speed 2>&1; adb -s \(serial) shell rm -f /data/local/tmp/jelly-speed; rm -f \"$f\"").out
+    let out = sh("f=$(mktemp -t jelly); head -c 16000000 /dev/urandom >\"$f\"; r=/data/local/tmp/$(basename \"$f\"); adb -s \(serial) push \"$f\" $r 2>&1; adb -s \(serial) shell rm -f $r; rm -f \"$f\"").out
     var s = Speed()
     if let r = out.range(of: #"[\d.]+ MB/s"#, options: .regularExpression) { s.mbs = Double(out[r].split(separator: " ")[0]) ?? 0 }
     if kind == "Wi-Fi" {
