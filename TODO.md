@@ -1,0 +1,27 @@
+# TODO
+
+## Windows version
+Same flow, questions, sizing rules and `state.json` shape as the Mac app; keep the same names for answers and options so templates mean the same thing.
+- [ ] **Launcher**: PowerShell + WinForms (built in, nothing to install). One small form with dropdowns can replace the chain of pick-lists.
+- [ ] **Monitors**: `System.Windows.Forms.Screen.AllScreens` (`Bounds` / `WorkingArea`, DPI scaling per monitor).
+- [ ] **Layout**: no Split View on Windows. Place borderless windows exactly (`--window-x/y/width/height`), or use Snap via `SetWindowPos`. True "full screen" = borderless windows covering the monitor's full bounds (the taskbar can auto-hide).
+- [ ] **Session window**: PowerShell console port of `status.command` (status lines, shortcuts, `d` / `l` / `q` keys, cleanup on close via `Register-EngineEvent PowerShell.Exiting`).
+- [ ] **Process handling**: `Start-Process scrcpy -PassThru`; closing either window closes both.
+- [ ] **Build**: a `.ps1` plus a shortcut, or package as `.exe` with `ps2exe`. The icon needs `assets/icon.png` converted to `.ico`.
+- [ ] **Shortcut text**: scrcpy's MOD is left Alt or left Win on Windows, not ⌘.
+- [ ] **Quirks to re-check**: the 2 s stagger between instances, keep-awake on the first instance only, and Wi-Fi via `adb tcpip`.
+- [ ] Then pull the shared logic (sizing, scrcpy arguments, recommendation rules) into a small spec or JSON so the two versions can't drift.
+
+## Mac: untested or rough edges
+- [ ] End-to-end test of the **built app's** dialog and template flow (only tested via a harness so far).
+- [ ] Wi-Fi launch from the app (connect, speed check, the Local Network prompt).
+- [ ] Physical-keyboard mode (`--keyboard=uhid`) and its layout prompt.
+- [ ] Windows layout starting below the menu bar.
+- [ ] The session window's placement on another monitor (not yet confirmed visually).
+- [ ] The Split View failure alert always blames Accessibility; it should show the real cause.
+- [ ] The Split View picker click works by position: detect or warn when other windows are on the target monitor.
+
+## Nice to have
+- [ ] Read the phone's screen size (`adb shell wm size`) and encoder limits instead of the Jelly Star constants, so other phones size correctly.
+- [ ] Options for `--no-clipboard-autosync` (privacy with password managers), `--audio-dup`, and `--display-ime-policy=local` (keyboard on the second screen).
+- [ ] Recording (`--record`) and webcam mode (`--video-source=camera`) presets.
