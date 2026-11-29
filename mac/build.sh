@@ -31,7 +31,7 @@ cat > "$app/Contents/Info.plist" <<'EOF'
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>2.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSAppleEventsUsageDescription</key><string>Tiles the phone windows into Split View through System Events.</string>
 </dict></plist>
 EOF

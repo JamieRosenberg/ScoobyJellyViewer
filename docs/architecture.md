@@ -36,7 +36,7 @@ State lives in `~/Library/Application Support/ScoobyJellyViewer/`:
 7. **Running:** every 3 s the phone is polled. If scrcpy exits while the phone is still connected, the session ends (a Jelly window was closed). If the phone is gone, the window shows "reconnecting…" and relaunches the same setup when it's back. `R` restarts with edited rows, `p` screenshots, `r` records, `f` raises the Jelly windows, `q` stops.
 
 ## Quirks worked around (all found by testing)
-- **No API sets the Split View divider** (checked AppleScript, Shortcuts, Hammerspoon and Rectangle). So the launcher drags it.
+- **No API sets the Split View divider** (checked AppleScript, Shortcuts, Hammerspoon and Rectangle). So the app drags it.
 - **System Events lumps both scrcpy processes under one process ID** and can't see borderless windows. Windows are found by title, and the menu step uses the frontmost process and retries once.
 - **System Events' `click at` is ignored by the Split View picker**; only real CoreGraphics events work. The picker's thumbnails can't be read by scripts, so the click goes by position, which is why the monitor should be clear.
 - **Starting two scrcpy instances at the same moment** races on the adb tunnel, so they start 2 s apart.

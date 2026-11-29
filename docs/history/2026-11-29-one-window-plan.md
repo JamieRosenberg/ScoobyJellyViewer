@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.4 toolchain in Swift 5 language mode (`-swift-version 5`, which avoids strict-concurrency noise), AppKit, CoreGraphics, `NSAppleScript` for the System Events menu step, Pillow for the icons.
 
-**Spec:** `docs/superpowers/specs/2026-11-29-session-window-design.md`
+**Spec:** `docs/history/2026-11-29-one-window-design.md`
 
 ## Global Constraints
 - Personal tool. Tests are limited to a `--selftest` flag on the pure sizing and argument logic, plus a real run on the Jelly Star. No test framework.

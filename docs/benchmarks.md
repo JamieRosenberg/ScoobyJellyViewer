@@ -29,3 +29,6 @@ The mirror is small (480×854) and usually static, so in practice the mirror plu
 
 ## Encoder (from `/vendor/etc/media_codecs_c2.xml`)
 - Maximum 2560×1440 per stream, up to 10 streams, rated for 1080p at 60 fps.
+
+## Recording (a third stream)
+The hardware encoder (`c2.mtk.avc.encoder`) refuses a third stream while the mirror and second screen run (`MediaCodec$CodecException`). The software encoder `c2.android.avc.encoder` works alongside them: 480×854 at about 36 fps.

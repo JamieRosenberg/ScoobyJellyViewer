@@ -1,11 +1,10 @@
 # TODO
 
 ## Windows version
-Same flow, questions, sizing rules and `state.json` shape as the Mac app; keep the same names for answers and options so templates mean the same thing.
-- [ ] **Launcher**: PowerShell + WinForms (built in, nothing to install). One small form with dropdowns can replace the chain of pick-lists.
+Same flow, questions, sizing rules and `state.json` shape as the Mac app; keep the same names for answers and options so saved setups mean the same thing.
 - [ ] **Monitors**: `System.Windows.Forms.Screen.AllScreens` (`Bounds` / `WorkingArea`, DPI scaling per monitor).
 - [ ] **Layout**: no Split View on Windows. Place borderless windows exactly (`--window-x/y/width/height`), or use Snap via `SetWindowPos`. True "full screen" = borderless windows covering the monitor's full bounds (the taskbar can auto-hide).
-- [ ] **Session window**: one window like the Mac app's (`mac/app/UI.swift`): setup rows on top, status below, the same keys (`d f p r R q`), cleanup on close.
+- [ ] **One window** like the Mac app's (`mac/app/UI.swift`): setup rows on top, live status below, the same keys (`1`–`9`, `s`, `x`, `d f p r R q`), cleanup on close. PowerShell + WinForms (built in) or a small console UI.
 - [ ] **Process handling**: `Start-Process scrcpy -PassThru`; closing either window closes both.
 - [ ] **Build**: a `.ps1` plus a shortcut, or package as `.exe` with `ps2exe`. The icon needs `assets/icon.png` converted to `.ico`.
 - [ ] **Shortcut text**: scrcpy's MOD is left Alt or left Win on Windows, not ⌘.
