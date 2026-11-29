@@ -52,7 +52,7 @@ private enum Row: Int, CaseIterable { case setup, connect, monitor, show, layout
 private enum Mode { case normal, naming(String), deleting }
 
 final class UI: NSObject, NSWindowDelegate {
-    let win: NSWindow, view = KeyView(), label = NSTextField(labelWithString: "")
+    let win: NSWindow, view = KeyView(), label = NSTextField(labelWithString: ""), hud = Hud()
     var st = AppState.load(), mons = monitors()
     var cur = Setup(), sel: Int?
     private var row = Row.setup, optCur = 0, mode = Mode.normal
@@ -193,7 +193,11 @@ final class UI: NSObject, NSWindowDelegate {
                 }
                 var tileErr: String?
                 if tile {
-                    do { try splitView(p) } catch let e as AppError { tileErr = e.msg } catch { tileErr = "\(error)" }
+                    let hudMon = other ?? mon  // another monitor keeps it out of the picker's way
+                    DispatchQueue.main.sync { self.hud.show(on: hudMon, step: 0) }
+                    do { try splitView(p) { i in DispatchQueue.main.async { self.hud.show(on: hudMon, step: i) } } }
+                    catch let e as AppError { tileErr = e.msg } catch { tileErr = "\(error)" }
+                    DispatchQueue.main.sync { self.hud.hide(success: tileErr == nil) }
                     // The tiling clicks reach the phone as taps and wake its screen; scrcpy's MOD+o turns it off again.
                     var stopped = false
                     DispatchQueue.main.sync { stopped = self.gen != g }

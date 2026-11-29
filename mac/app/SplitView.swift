@@ -66,7 +66,7 @@ tell application "System Events"
 end tell
 """
 
-func splitView(_ p: Layout) throws {
+func splitView(_ p: Layout, progress: (Int) -> Void = { _ in }) throws {
     if !AXIsProcessTrusted() {
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         throw AppError(msg: "Split View needs Accessibility: allow ScoobyJellyViewer in System Settings › Privacy & Security › Accessibility, then press R. The windows are open side by side for now.")
@@ -77,9 +77,11 @@ func splitView(_ p: Layout) throws {
         do { try appleScript(tileScript) } catch let e as AppError { throw AppError(msg: "Split View menu step failed: \(e.msg)") }
     }
     Thread.sleep(forTimeInterval: 2)
+    progress(1)
     let fr = p.fr
     click(Double(fr.minX + fr.width * 0.75), Double(fr.minY + fr.height * 0.45))  // scripts can't read the picker; our window's thumbnail sits here
     Thread.sleep(forTimeInterval: 1.5)
+    progress(2)
     // No API sets the divider, so drag it like a person would.
     drag(Double(fr.minX + fr.width / 2), Double(fr.minY + fr.height / 2), Double(fr.minX) + p.mirrorW)
 }

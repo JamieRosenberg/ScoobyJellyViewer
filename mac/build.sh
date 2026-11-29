@@ -8,8 +8,8 @@ mkdir -p "$HOME/Applications"
 
 tmp=$(mktemp -d); mkdir "$tmp/i.iconset"
 for s in 16 32 128 256 512; do
-  sips -z $s $s ../assets/icon.png --out "$tmp/i.iconset/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s * 2)) $((s * 2)) ../assets/icon.png --out "$tmp/i.iconset/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $s $s ../assets/icon-app.png --out "$tmp/i.iconset/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s * 2)) $((s * 2)) ../assets/icon-app.png --out "$tmp/i.iconset/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$tmp/i.iconset" -o "$tmp/app.icns"
 
