@@ -19,7 +19,7 @@ Today a session means a chain of pop-up dialogs (one per question), then a Termi
   8. **`r` record toggle** to `~/Movies/ScoobyJellyViewer/`.
 
 ## Non-goals
-- A menu-bar icon (the user's menu bar is full).
+- A menu-bar icon.
 - Hiding the scrcpy Dock tiles (`SDL_MAC_BACKGROUND_APP`). It was considered and rejected for now: it breaks the menu-driven Split View step and ⌘-Tab.
 - The Windows port. It gets rewritten separately, so nothing here needs to be cross-platform.
 
@@ -74,5 +74,5 @@ Today a session means a chain of pop-up dialogs (one per question), then a Termi
 - How to find the phone's state each tick (reuse the single `adb shell` call from status.command).
 - **Recording method:** first try a third, windowless scrcpy (`--no-window --record=… --video-source=display --display-id=0`) so the running windows aren't disturbed. If the Jelly Star's encoder can't handle a third stream, fall back to `adb shell screenrecord` in 3-minute segments, pulled and joined on stop. Recording covers the phone's main screen. The second screen is a stretch goal if its display ID can be found (`dumpsys display`).
 - Reconnect details: what counts as "gone" (scrcpy exited plus the device missing from `adb devices`), the retry cadence, and on Wi-Fi, re-running `adb connect` on each retry.
-- A self-check for the pure logic (sizing/layout plan, scrcpy argument building, recommendation) runnable without a phone. For example a `--selftest` flag with asserts, mirroring today's numbers for the Jelly Star on the user's monitors.
+- A self-check for the pure logic (sizing/layout plan, scrcpy argument building, recommendation) runnable without a phone. For example a `--selftest` flag with asserts, mirroring today's numbers for the Jelly Star on the test monitors.
 - Updating `docs/architecture.md`, `CLAUDE.md` (layout, the check/test commands, the test harness section) and `TODO.md`.

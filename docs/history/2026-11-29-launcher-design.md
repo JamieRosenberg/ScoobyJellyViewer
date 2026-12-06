@@ -44,7 +44,7 @@ Use the Jelly Star from a Mac (Windows later) on one monitor: the phone's own sc
 
 ## Design (Mac)
 
-**Files** (my call): `tools/jelly-screens/mac/jelly-screens.js` (JXA, all logic), built into `tools/jelly-screens/mac/Jelly Screens.app` with `osacompile -l JavaScript`. Last answers are saved in `~/Library/Application Support/JellyScreens/last.json`. Once the launcher works, `tools/jelly-split.sh` is deleted.
+**Files**: `tools/jelly-screens/mac/jelly-screens.js` (JXA, all logic), built into `tools/jelly-screens/mac/Jelly Screens.app` with `osacompile -l JavaScript`. Last answers are saved in `~/Library/Application Support/JellyScreens/last.json`. Once the launcher works, `tools/jelly-split.sh` is deleted.
 
 **Flow**
 1. **Connection:** USB / Wi-Fi. The default is whatever is connected now, otherwise the last choice.

@@ -1,6 +1,6 @@
 // The "hands off" notice shown for the whole launch: connecting, starting the windows, and Split View's clicks and drags. Clicks pass through it and it
 // never takes focus. It sits on another monitor when there is one; otherwise near the top of the target monitor,
-// clear of the picker click (75% / 45%) and the divider drag (50% height).
+// clear of the divider drag.
 import AppKit
 
 final class Hud {
@@ -25,13 +25,15 @@ final class Hud {
     }
 
     // step = index of the step in progress; steps before it are done
-    func show(on m: Monitor, steps: [String], step: Int) {
+    func show(on m: Monitor, steps: [String], step: Int, instruction: String? = nil) {
         let font = NSFont.monospacedSystemFont(ofSize: 16, weight: .regular), bold = NSFont.monospacedSystemFont(ofSize: 16, weight: .bold)
         let fg = NSColor(srgbRed: 0.937, green: 0.902, blue: 0.847, alpha: 1), acc = NSColor(srgbRed: 0.937, green: 0.478, blue: 0.2, alpha: 1)
         let ok = NSColor(srgbRed: 0.525, green: 0.769, blue: 0.435, alpha: 1), dim = NSColor(srgbRed: 0.541, green: 0.506, blue: 0.471, alpha: 1)
         let s = NSMutableAttributedString()
         func t(_ x: String, _ c: NSColor, _ f: NSFont) { s.append(NSAttributedString(string: x, attributes: [.font: f, .foregroundColor: c])) }
-        t("🐶  Setting up Jelly windows — ", fg, bold); t("hands off\n", acc, bold); t("    ", fg, font)
+        if let instruction = instruction { t(instruction, acc, bold) } else {
+            t("🐶  Setting up Jelly windows — ", fg, bold); t("hands off\n", acc, bold); t("    ", fg, font)
+        }
         for (i, name) in steps.enumerated() {
             if i == 3 { t("\n    ", fg, font) }  // wrap the 5-step list
             let gap = i < steps.count - 1 && i != 2 ? "   " : ""

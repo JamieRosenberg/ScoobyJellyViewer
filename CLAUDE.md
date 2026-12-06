@@ -15,13 +15,13 @@ ScoobyJellyViewer: a macOS app for scrcpy that shows the phone mirror and a virt
 ## Gotchas (each one cost time)
 - scrcpy writes its file log **only on exit**, so never wait on log lines. "Started" = processes alive after 3 s.
 - System Events reports **both scrcpy processes under one ID** and can't see borderless windows. Find windows by title (`Jelly`, `Jelly-desktop`).
-- The Split View picker needs **real CoreGraphics clicks** and picks by position. Keep the target monitor free of other windows (including T3 and System Settings) while testing.
+- The picker looks for a button named Jelly-desktop and prompts for manual pairing when needed. The divider drag uses measured pane bounds.
 - The phone's hardware encoder takes **two streams max**; recording runs on the software encoder.
 - Start the second scrcpy instance **2 s after** the first (they race on the adb tunnel otherwise). `--stay-awake` and `--screen-off-timeout` go on the **first instance only**.
 - Don't wrap launch tests in `timeout`: it kills the whole process group, scrcpy included. A `kill` from a sandboxed shell can silently fail; use `osascript -e 'do shell script "kill …"'`.
 - Wi-Fi adb needs macOS **Local Network** permission for the app running adb, then `adb kill-server`.
-- The user's shell is zsh: `$var` doesn't word-split in loops; use `${=var}`.
+- In zsh: `$var` doesn't word-split in loops; use `${=var}`.
 
 ## Conventions
 - Test phone: Unihertz Jelly Star (480×854, Android 16, USB 2.0); measurements are in `docs/benchmarks.md`.
-- Keep the repo free of device serials, IPs, Wi-Fi names, home paths and any employer references. Commits go to the personal GitHub account (no-reply email).
+- Keep the repo free of device serials, IPs, Wi-Fi names, home paths and any employer references. Use a no-reply commit email for privacy.

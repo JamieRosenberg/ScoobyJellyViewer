@@ -13,11 +13,11 @@ Same flow, questions, sizing rules and `state.json` shape as the Mac app; keep t
 
 ## Mac: untested or rough edges
 - [ ] Wi-Fi launch from the new app (connect, speed check, the Local Network prompt for the app itself).
-- [ ] Auto-reconnect after pulling the cable / Wi-Fi drop (the code is in, not yet tried on the phone). On Wi-Fi, scrcpy may stay alive or adb may keep listing the device after a drop; if so, also treat a failed poll as "gone".
+- [ ] Verify Wi-Fi auto-reconnect and a concurrent adb install. USB passed on 6 Dec 2026: after a cable pull and replug, both scrcpy windows relaunched once while a second adb client polled the device list. Retries now use the original serial, wait for two ready polls and back off to 30 s. On Wi-Fi, scrcpy may stay alive or adb may keep listing the device after a drop; if so, also treat a failed poll as "gone".
 - [ ] Physical-keyboard mode (`--keyboard=uhid`) and its layout prompt.
 - [ ] Windows layout starting below the menu bar.
 - [ ] One-monitor Split View: our window hides during tiling and the notice sits on the target monitor (not yet tried; check the picker ignores the notice).
-- [ ] The Split View picker click works by position: detect or warn when other windows are on the target monitor.
+- [ ] Verify automatic selection by title with several eligible windows on the target monitor.
 - [ ] A stale `pids` file after a reboot could name unrelated processes, which the next start would SIGTERM; check the process name before killing.
 - [ ] Record the second screen too (needs its display ID from `dumpsys display`).
 

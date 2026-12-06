@@ -29,8 +29,8 @@ State lives in `~/Library/Application Support/ScoobyJellyViewer/`:
 5. **Launch:** any running session is stopped first. scrcpy A (the mirror) starts with `SCRCPY_ICON_DIR` pointing at the phone icon, B (the second screen) 2 s later with the desktop icon. Alive after 3 s = started. Our window moves to another monitor (or hides during tiling when there's only one).
 6. **Split View** (Full screen + Both):
    - Raise the window titled "Jelly" and choose *Window › Full Screen Tile › Left of Screen* in the menu (System Events via `NSAppleScript`).
-   - Send a **real** CoreGraphics mouse click at 75% / 45% of the monitor to pick "Jelly-desktop" in macOS's window picker.
-   - **Drag the divider** with real mouse events to the phone's width.
+   - When the left pane is confirmed, look in the Dock accessibility tree for one Jelly-desktop picker button in the right half of the target monitor and perform AXPress. If the pair is still missing, prompt for manual selection.
+   - Use the largest visible layer-zero window of each scrcpy process for its pane bounds. Confirm the pair with the full-height divider strip in the gap or both Accessibility full-screen flags. After the pointer is idle and the pane bounds settle, drag from the measured divider. Re-measure the actual mirror width after each gesture, correcting the remaining distance up to twice. If sizing stalls, report the settled width. Press `t` in the viewer to repeat tiling on the running session.
    - Send ⌘O if screen-off is on, since the tiling clicks can wake the phone.
    - From Enter onwards, a click-through "hands off" notice (and a ⏳ line in the window) shows each step: connect, start windows, tile, pick screen, divider. Then a Glass sound (Basso if it failed).
 7. **Running:** every 3 s the phone is polled. If scrcpy exits while the phone is still connected, the session ends (a Jelly window was closed). If the phone is gone, the window shows "reconnecting…" and relaunches the same setup when it's back. `R` restarts with edited rows, `p` screenshots, `r` records, `f` raises the Jelly windows, `q` stops.
@@ -38,7 +38,7 @@ State lives in `~/Library/Application Support/ScoobyJellyViewer/`:
 ## Quirks worked around (all found by testing)
 - **No API sets the Split View divider** (checked AppleScript, Shortcuts, Hammerspoon and Rectangle). So the app drags it.
 - **System Events lumps both scrcpy processes under one process ID** and can't see borderless windows. Windows are found by title, and the menu step uses the frontmost process and retries once.
-- **System Events' `click at` is ignored by the Split View picker**; only real CoreGraphics events work. The picker's thumbnails can't be read by scripts, so the click goes by position, which is why the monitor should be clear.
+- Picker thumbnails may lack accessible titles or actions. The user can select Jelly-desktop in the picker while the viewer watches for the two session windows to pair.
 - **Starting two scrcpy instances at the same moment** races on the adb tunnel, so they start 2 s apart.
 - **If the phone sleeps, the virtual display turns off** and unlocking doesn't bring it back. So the first instance gets `--stay-awake --screen-off-timeout=86400`. Only the first instance, because both settings are restored on exit and two instances would restore each other's values.
 - **scrcpy writes its file log only on exit**, so "started" means both processes are still alive 3 s after launch.

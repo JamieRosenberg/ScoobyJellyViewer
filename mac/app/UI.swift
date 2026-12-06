@@ -58,11 +58,19 @@ final class UI: NSObject, NSWindowDelegate {
     private var row = Row.setup, optCur = 0, mode = Mode.normal
     var session: Session?, running: Setup?, status: PhoneStatus?
     var speed: Speed?, speedKind = ""
-    var busy = false, phase: String?, reconnect: Setup?, polling = false
+    var busy = false, phase: String?, reconnect: Session?, polling = false
     var gen = 0  // bumped by stop; a launch that sees a newer gen undoes itself
     var msg: (String, Bool)?, flash: String?  // (text, isError); flash = short note on the key bar
     let menuBar = Double(NSStatusBar.system.thickness)
     private var ticks = 0
+
+    private var retryDelay = 3, nextRetry = 0, seenOnce = false
+
+    private func retryFailed() {
+        seenOnce = false
+        nextRetry = ticks + retryDelay
+        retryDelay = min(30, retryDelay * 2)
+    }
 
     override init() {
         win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled, .closable, .miniaturizable],
@@ -142,6 +150,7 @@ final class UI: NSObject, NSWindowDelegate {
             case "f": front()
             case "p": screenshot()
             case "r": record()
+            case "t": retrySplitView()
             case "R": if session != nil || reconnect != nil { launch(cur) }
             case "q": stopSession()
             default: return
@@ -160,11 +169,13 @@ final class UI: NSObject, NSWindowDelegate {
     }
 
     // MARK: session control
-    func launch(_ s: Setup, isReconnect: Bool = false) {
+    func launch(_ s: Setup, reconnectSerial: String? = nil) {
         if !busy { mons = monitors(); fixMonitor() }  // docked/undocked since the app opened?
         guard !busy, let mon = mons.first(where: { $0.label == s.monitor }) ?? mons.first else { return }
+        let isReconnect = reconnectSerial != nil
         busy = true; msg = nil; phase = isReconnect ? "reconnecting…" : "starting…"
         if !isReconnect {
+            reconnect = nil
             st.answers = s.unnamed; st.last = sel.flatMap { st.templates[$0].name } ?? st.last; st.save()
         }
         let old = session; session = nil; status = nil
@@ -180,8 +191,8 @@ final class UI: NSObject, NSWindowDelegate {
         DispatchQueue.global().async {
             old?.stop()
             do {
-                let serial = try connect(s.connection, &stc)
-                if sp == nil || kind != s.connection { sp = speedCheck(serial: serial, kind: s.connection); kind = s.connection }
+                let serial = try reconnectSerial ?? connect(s.connection, &stc)
+                if !isReconnect && (sp == nil || kind != s.connection) { sp = speedCheck(serial: serial, kind: s.connection); kind = s.connection }
                 step(1)
                 let p = layoutPlan(s, mon, menuBar: menuBar)
                 let ses = Session(setup: s, serial: serial, layout: p, monName: String(mon.label.split(separator: " — ")[0]))
@@ -199,7 +210,7 @@ final class UI: NSObject, NSWindowDelegate {
                 var tileErr: String?
                 if tile {
                     step(2)
-                    do { try splitView(p) { i in step(2 + i) } } catch let e as AppError { tileErr = e.msg } catch { tileErr = "\(error)" }
+                    do { try self.tileSession(ses, hudMon: hudMon, step: { step(2 + $0) }) } catch let e as AppError { tileErr = e.msg } catch { tileErr = "\(error)" }
                     // The tiling clicks reach the phone as taps and wake its screen; scrcpy's MOD+o turns it off again.
                     var stopped = false
                     DispatchQueue.main.sync { stopped = self.gen != g }
@@ -214,9 +225,52 @@ final class UI: NSObject, NSWindowDelegate {
             } catch {
                 DispatchQueue.main.async {
                     self.hud.hide(success: self.gen == g ? false : nil); self.busy = false; self.phase = nil
-                    if self.gen != g { /* stopped meanwhile */ } else if isReconnect { self.reconnect = s } else { self.msg = ((error as? AppError)?.msg ?? "\(error)", true) }
+                    if self.gen != g { /* stopped meanwhile */ } else if isReconnect { self.retryFailed() } else { self.msg = ((error as? AppError)?.msg ?? "\(error)", true) }
                     self.render()
                 }
+            }
+        }
+    }
+
+    private func tileSession(_ s: Session, hudMon: Monitor, step: (Int) -> Void) throws {
+        try splitView(s, active: { DispatchQueue.main.sync { self.session === s } }) { i in
+            if i == 3 {
+                DispatchQueue.main.async {
+                    guard self.session === s else { return }
+                    self.phase = "Click Jelly-desktop to finish pairing"
+                    self.hud.show(on: hudMon, steps: [], step: 0, instruction: self.phase)
+                    self.render()
+                }
+            } else { step(i) }
+        }
+    }
+
+    private func retrySplitView() {
+        guard !busy, let s = session, s.setup.show == "Both", s.setup.layout == "Full screen" else { return }
+        let screens = monitors()
+        guard let mon = screens.first(where: { $0.full == s.layout.fr }) else {
+            msg = ("The session display moved. Restart with R to choose the new layout.", true); return
+        }
+        let other = screens.first { $0.full != mon.full }, hudMon = other ?? mon
+        if mon.full.contains(topLeft()) { if let o = other { moveTo(o) } else { win.orderOut(nil) } }
+        busy = true; msg = nil; phase = "tiling…"
+        DispatchQueue.global().async {
+            let result = Result {
+                try self.tileSession(s, hudMon: hudMon) { i in
+                    DispatchQueue.main.async {
+                        guard self.session === s else { return }
+                        let steps = ["tile", "pick screen", "divider"]
+                        self.phase = steps[i] + "…"
+                        self.hud.show(on: hudMon, steps: steps, step: i); self.render()
+                    }
+                }
+            }
+            DispatchQueue.main.async {
+                if !self.win.isVisible { self.win.orderFrontRegardless() }
+                guard self.session === s else { self.hud.hide(success: nil); return }
+                self.busy = false; self.phase = nil
+                if case .failure(let e) = result { self.msg = ((e as? AppError)?.msg ?? e.localizedDescription, true) }
+                self.hud.hide(success: self.msg == nil); self.render()
             }
         }
     }
@@ -286,17 +340,32 @@ final class UI: NSObject, NSWindowDelegate {
                         guard self.session === s else { return }
                         if alive { self.status = stat }
                         else if present { self.session = nil; self.running = nil; self.status = nil; self.msg = ("Session ended (a Jelly window was closed).", false) }
-                        else { self.reconnect = s.setup; self.session = nil; self.status = nil }
+                        else {
+                            self.reconnect = s; self.session = nil; self.status = nil
+                            self.retryDelay = 3; self.nextRetry = self.ticks + 3; self.seenOnce = false
+                        }
                         self.render()
                     }
                 }
-            } else if let r = reconnect {
+            } else if let r = reconnect, ticks >= nextRetry {
                 polling = true
-                let ip = st.wifiIp
                 DispatchQueue.global().async {
-                    if r.connection == "Wi-Fi", let ip = ip { sh("adb connect \(ip):5555 >/dev/null 2>&1") }
-                    let devs = adbDevices(), back = devs.contains { r.connection == "Wi-Fi" ? $0.contains(":") : !$0.contains(":") }
-                    DispatchQueue.main.async { self.polling = false; if back && self.reconnect != nil { self.launch(r, isReconnect: true) } }
+                    let present = adbDevices().contains(r.serial)
+                    if !present && r.setup.connection == "Wi-Fi" {
+                        sh("adb connect \(q(r.serial)) >/dev/null 2>&1")
+                    }
+                    DispatchQueue.main.async {
+                        self.polling = false
+                        guard self.reconnect === r, !self.busy else { return }
+                        if !present { self.retryFailed() }
+                        else if self.seenOnce {
+                            self.seenOnce = false
+                            self.launch(r.setup, reconnectSerial: r.serial)
+                        } else {
+                            self.seenOnce = true
+                            self.nextRetry = self.ticks + 3
+                        }
+                    }
                 }
             }
         }
@@ -367,7 +436,7 @@ final class UI: NSObject, NSWindowDelegate {
         // status rows
         func srow(_ l: String) { sc.t("  " + l.padding(toLength: 9, withPad: " ", startingAt: 0), p.dim) }
         if busy, let ph = phase {
-            srow(""); sc.t("⏳ " + ph, p.warn, b: true); sc.t("  hands off until this finishes", p.warn); sc.nl()
+            srow(""); sc.t("⏳ " + ph, p.warn, b: true); if ph != "Click Jelly-desktop to finish pairing" { sc.t("  hands off until this finishes", p.warn) }; sc.nl()
         } else if let s = session {
             srow("Phone")
             if let st = status, let lvl = st.lvl {
@@ -391,8 +460,8 @@ final class UI: NSObject, NSWindowDelegate {
                 let e = Int(Date().timeIntervalSince(r)); srow("Record"); sc.t(String(format: "● REC %02d:%02d", e / 60, e % 60), p.bad); sc.t(" → Movies/ScoobyJellyViewer", p.dim); sc.nl()
             }
         } else if let r = reconnect {
-            srow("Phone"); sc.t("not connected — \(r.connection == "USB" ? "USB cable unplugged?" : "Wi-Fi dropped?")", p.bad); sc.nl()
-            srow(""); sc.t("retrying every 3 s · reconnect to resume, q to give up", p.dim); sc.nl()
+            srow("Phone"); sc.t("not connected — \(r.setup.connection == "USB" ? "USB cable unplugged?" : "Wi-Fi dropped?")", p.bad); sc.nl()
+            srow(""); sc.t("retrying in \(max(0, nextRetry - ticks)) s · reconnect to resume, q to give up", p.dim); sc.nl()
         } else {
             srow("Phone"); if speed == nil { sc.t("no phone on USB yet (Wi-Fi connects on launch)", p.dim) } else { sc.t("ready", p.ok) }; sc.nl()
         }
@@ -405,7 +474,7 @@ final class UI: NSObject, NSWindowDelegate {
         case .deleting: sc.t("  Delete setup “\(sel.flatMap { st.templates[$0].name } ?? "")”? ", p.bad); sc.key("y", "yes"); sc.key("any key", "no")
         case .normal:
             sc.t("  ")
-            if session != nil { sc.key("d", "dim"); sc.key("f", "front"); sc.key("p", "shot"); sc.key("r", session?.recorder != nil ? "stop rec" : "record"); sc.key("R", "restart"); sc.key("q", "stop") }
+            if session != nil { sc.key("d", "dim"); sc.key("f", "front"); sc.key("p", "shot"); sc.key("r", session?.recorder != nil ? "stop rec" : "record"); if session?.setup.layout == "Full screen" && session?.setup.show == "Both" { sc.key("t", "retry split") }; sc.key("R", "restart"); sc.key("q", "stop") }
             else { sc.key("⏎", "launch"); sc.key("↑↓←→", "change"); sc.key("s", "save"); if sel != nil { sc.key("x", "delete") }; sc.key("p", "shot") }
         }
         sc.nl()

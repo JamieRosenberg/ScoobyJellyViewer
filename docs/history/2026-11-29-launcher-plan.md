@@ -1,6 +1,6 @@
 # Jelly Screens (Mac) Implementation Plan
 
-> Executed natively in this session (the user asked for a quick build, not lots of testing). Spec: `jelly-screens-design.md`.
+> Historical implementation plan. See the [launcher design](2026-11-29-launcher-design.md).
 
 **Goal:** a double-click Mac app that asks a few pick-list questions (or launches a saved template) and lays out the Jelly mirror and/or a second screen on the chosen monitor.
 **Architecture:** one JXA file. Dialogs, `NSScreen`, saved state, sizing and System Events tiling live in JXA. An inline `sh` runner, started with `nohup`, runs scrcpy and closes both windows when either one closes. The file is compiled into `Jelly Screens.app` with `osacompile`.
